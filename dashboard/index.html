@@ -1,97 +1,128 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Token Launch Radar — 198 pre-token DeFi protocols ranked by implied launch value (value if it launches × launch odds), each with a costed 12-week farm plan and a nested out-of-sample validation.">
-<title>Token Launch Radar v4 — pre-token protocols, priced by odds</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Token Launch Radar v5 - pre-token protocols ranked by implied launch value from a sealed snapshot.">
+<title>Token Launch Radar v5</title>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<header class="masthead">
+<a class="skip" href="#board-wrap">Skip to board</a>
+<header class="top">
   <div>
-    <h1>Token Launch Radar</h1>
-    <p class="sub" id="snap-line">Loading snapshot…</p>
+    <p class="eyebrow">Token Launch Radar v5</p>
+    <h1>Pre-token protocols, ranked by implied launch value</h1>
+    <p class="lede" id="lede">Loading snapshot data...</p>
   </div>
-  <p class="tag">Implied value = value if it launches &times; launch odds.<br>Every number on this page is computed from the snapshot at build time — nothing is typed in by hand.</p>
+  <div class="trust">
+    <p class="trust-line"><strong>Trust line:</strong> Rankings are computed from the 2026-11-14 snapshot in this browser. No paid placement — no one can buy a rank.</p>
+    <details class="how">
+      <summary>How ranking works</summary>
+      <div id="how-body" class="how-body"></div>
+    </details>
+  </div>
 </header>
 
-<section class="kpis" id="kpis" aria-label="Headline numbers"></section>
+<section class="kpis" id="kpis" aria-label="Key performance indicators"></section>
 
-<section id="detail-panel" class="detail" hidden>
-  <div class="detail-head"><h2 id="detail-title"></h2><button id="detail-close" type="button">Close ✕</button></div>
-  <div id="detail-body"></div>
-</section>
-
-<nav class="verdicts" id="verdict-tabs" aria-label="Verdict filter"></nav>
-
-<section class="controls">
-  <input id="q" type="search" placeholder="Search name or slug…" aria-label="Search">
-  <select id="cat" aria-label="Category"><option value="">All categories</option></select>
-  <select id="chain" aria-label="Chain"><option value="">All chains</option></select>
-  <select id="sort" aria-label="Sort">
-    <option value="rank">Sort: rank</option>
-    <option value="implied_value_usd">Sort: implied value</option>
-    <option value="value_if_launches_usd">Sort: value if launches</option>
-    <option value="tvl_usd">Sort: TVL</option>
-    <option value="launch_odds">Sort: launch odds</option>
-    <option value="net">Sort: net</option>
-    <option value="perhour">Sort: $/hour</option>
-  </select>
-  <label>Deposit <select id="deposit" aria-label="Deposit">
-    <option value="100">$100</option>
-    <option value="1000" selected>$1,000</option>
-    <option value="5000">$5,000</option>
-    <option value="10000">$10,000</option>
-  </select></label>
-  <label>Drop share <select id="share" aria-label="Drop share">
-    <option value="0.035">3.5%</option>
-    <option value="0.07" selected>7%</option>
-    <option value="0.14">14%</option>
-  </select></label>
-  <button id="reset" type="button">Reset</button>
-  <span class="count" id="row-count"></span>
-</section>
-
-<section class="tablewrap">
-<table id="board">
-  <thead><tr>
-    <th>#</th><th>Protocol</th><th>TVL</th><th>Value if launches</th>
-    <th>Launch odds</th><th>Implied value</th><th>Rank range</th><th>Net @ deposit</th><th>$/hour</th><th>Verdict</th>
-  </tr></thead>
-  <tbody></tbody>
-</table>
-</section>
-<p class="check" id="recompute"></p>
-
-<section id="oos" class="oos">
-  <h2>Out-of-sample validation — the model tested against itself</h2>
-  <p class="dim" id="oos-intro"></p>
-  <div class="oos-grid">
-    <div><h3>Headline checks</h3><div id="oos-head"></div></div>
-    <div><h3>Odds calibration (cross-fitted)</h3><div id="oos-calib"></div></div>
-    <div><h3>Walk-forward, per origin</h3><div id="oos-wf"></div></div>
-    <div><h3>Ablation — what each term adds</h3><div id="oos-abl"></div></div>
-    <div><h3>Shrinkage tuning (leave-one-out)</h3><div id="oos-tune"></div></div>
-    <div><h3>Leave-one-category-out</h3><div id="oos-loco"></div></div>
+<section class="strip" aria-label="Smart money and movers">
+  <div class="strip-card">
+    <h2>Smart-money board</h2>
+    <p class="dim">Farm plans with the best net/hour at the current deposit and drop-share settings.</p>
+    <div id="smart-money" class="strip-list"></div>
   </div>
-  <div class="calib-wide"><h3>Calibration curve — predicted odds against observed launch rate</h3><div id="calib-curve"></div></div>
-  <div class="scatter"><h3>The fit, seen</h3><div id="scatter"></div></div>
+  <div class="strip-card">
+    <h2>Just added / graduating soon</h2>
+    <p class="dim">Largest launch-odds lift vs category base rate and newest ranked listings from the snapshot.</p>
+    <div id="movers" class="strip-list"></div>
+  </div>
 </section>
 
-<section class="method" id="method">
-  <h2>Method, in one page</h2>
-  <div id="method-body"></div>
+<section class="controls" aria-label="Board controls">
+  <div class="tabs" id="stage-tabs" role="tablist" aria-label="Stage tabs"></div>
+  <div class="control-row">
+    <label>Search <input id="q" type="search" placeholder="name or slug"></label>
+    <label>Sort
+      <select id="sort">
+        <option value="rank">Rank</option>
+        <option value="score">Composite score</option>
+        <option value="implied">Implied value</option>
+        <option value="odds">Launch odds</option>
+        <option value="net">Net @ deposit</option>
+        <option value="perhour">$/hour</option>
+        <option value="tvl">TVL</option>
+      </select>
+    </label>
+    <label>Verdict
+      <select id="verdict">
+        <option value="">All</option>
+        <option value="FARM">Farm</option>
+        <option value="MARGINAL">Marginal</option>
+        <option value="SKIP">Skip</option>
+      </select>
+    </label>
+    <label class="toggle"><input id="watch-only" type="checkbox"> Watchlist only</label>
+    <button id="export-csv" type="button">Export CSV</button>
+    <button id="export-json" type="button">Export JSON</button>
+    <span id="row-count" class="dim"></span>
+  </div>
+  <div class="control-row sliders">
+    <label>Deposit <input id="deposit" type="range" min="0" max="3" step="1" value="1"><output id="deposit-out">$1,000</output></label>
+    <label>Drop share <input id="share" type="range" min="0" max="2" step="1" value="1"><output id="share-out">7%</output></label>
+    <label>Horizon <input id="horizon" type="range" min="4" max="24" step="1" value="12"><output id="horizon-out">12 weeks</output></label>
+  </div>
 </section>
 
-<details class="side">
-  <summary id="traded-sum"></summary>
-  <div class="tablewrap"><table id="traded"><thead><tr><th>Protocol</th><th>Category</th><th>TVL</th><th>Market cap</th><th>MCap / TVL</th></tr></thead><tbody></tbody></table></div>
-</details>
-<details class="side">
-  <summary id="aside-sum"></summary>
-  <div class="tablewrap"><table id="aside"><thead><tr><th>Protocol</th><th>Category</th><th>TVL</th><th>Reason set aside</th></tr></thead><tbody></tbody></table></div>
-</details>
+<section class="board-wrap" id="board-wrap">
+  <table class="board" id="board">
+    <thead>
+      <tr>
+        <th>#</th><th>Protocol</th><th>Score</th><th>Stage</th><th>TVL</th>
+        <th>Value if launches</th><th>Odds</th><th>Implied</th>
+        <th>Net</th><th>$/hr</th><th>Verdict</th><th>Risk</th><th>Plan</th>
+      </tr>
+    </thead>
+    <tbody id="board-body"></tbody>
+  </table>
+</section>
+
+<section class="detail hidden" id="detail" aria-live="polite">
+  <div class="detail-head">
+    <div>
+      <p class="eyebrow" id="detail-rank"></p>
+      <h2 id="detail-title">Protocol detail</h2>
+      <p class="dim" id="detail-sub"></p>
+    </div>
+    <button id="detail-close" type="button">Close</button>
+  </div>
+  <div id="detail-body" class="detail-body"></div>
+</section>
+
+<section class="panel" id="evidence">
+  <div class="panel-head">
+    <h2>Out-of-sample evidence</h2>
+    <p class="dim">All validation numbers are computed at build time from the sealed snapshot and rendered from data.js.</p>
+  </div>
+  <div id="evidence-body" class="evidence-body"></div>
+  <div class="scatter-wrap">
+    <h3>Cap-on-TVL scatter</h3>
+    <p class="dim">Dated comparables, fitted curve, and P25-P75 band. Pre-token board rows are plotted at their implied value.</p>
+    <div id="scatter"></div>
+  </div>
+</section>
+
+<section class="panel" id="verify">
+  <div class="panel-head">
+    <h2>Verification checklist</h2>
+    <p class="dim">Recomputed live in this browser; no hardcoded pass/fail.</p>
+  </div>
+  <div id="verify-body" class="verify-body"></div>
+</section>
+
+<footer class="foot">
+  <p>Token Launch Radar v5. Built from the sealed DefiLlama snapshot. Not financial advice. A board's implied value is the model's estimate, not a market price.</p>
+</footer>
 
 <script src="../data.js"></script>
 <script src="board.js"></script>

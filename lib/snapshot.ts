@@ -1,9 +1,5 @@
-// token-radar-01 v4 — snapshot layer.
-//
-// Everything the entry knows about a protocol comes from the sealed
-// snapshot's ten fields. This module classifies protocols (token recorded
-// or not, board-eligible or set aside, comparable or not) without naming
-// any protocol: every split is a rule over the snapshot's own fields.
+// Snapshot types and protocol classification. Every decision derives from
+// the sealed snapshot's ten fields; no protocol is named as a special case.
 
 export interface Protocol {
   slug: string;
@@ -26,7 +22,6 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-/** A traded token the size curve can learn from. */
 export interface Comparable {
   slug: string;
   name: string;
@@ -37,108 +32,78 @@ export interface Comparable {
   change7d: number | null;
 }
 
-const DAY_MS = 86_400_000;
+const MS_PER_DAY = 86_400_000;
 
-/** Whole days from one UTC date (YYYY-MM-DD) to another, never negative. */
 export function daysBetween(fromYmd: string, toYmd: string): number {
-  const from = Date.parse(`${fromYmd}T00:00:00Z`);
-  const to = Date.parse(`${toYmd}T00:00:00Z`);
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return 0;
-  return Math.max(0, Math.floor((to - from) / DAY_MS));
+  const a = Date.parse(`${fromYmd}T00:00:00Z`);
+  const b = Date.parse(`${toYmd}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+  return Math.max(0, Math.floor((b - a) / MS_PER_DAY));
 }
 
-/** A protocol's age in days at the snapshot date, null when unlisted. */
-export function protocolAge(p: Protocol, asOf: string): number | null {
+export function ageDays(p: Protocol, asOf: string): number | null {
   return p.listed_at === null ? null : daysBetween(p.listed_at, asOf);
 }
 
-/** Median of a list (0 when empty). */
-export function medianOf(values: number[]): number {
-  const n = values.length;
-  if (n === 0) return 0;
-  const ordered = values.slice().sort((a, b) => a - b);
-  const half = Math.floor(n / 2);
-  return n % 2 === 1 ? ordered[half] : (ordered[half - 1] + ordered[half]) / 2;
+export function median(xs: number[]): number {
+  if (xs.length === 0) return 0;
+  const s = xs.slice().sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/** A protocol records a token when any of its three token fields is set. */
-export function hasTokenRecord(p: Protocol): boolean {
+export function hasToken(p: Protocol): boolean {
   return p.mcap_usd !== null || p.gecko_id !== null || p.symbol !== null;
 }
 
-/** Category label used everywhere (null becomes "Uncategorized"). */
-export function categoryOf(p: Protocol): string {
-  return p.category === null ? "Uncategorized" : p.category;
+export function catOf(p: Protocol): string {
+  return p.category ?? "Uncategorized";
 }
 
-/* ---- The house rule, from the snapshot's README ----
- * These are the snapshot author's own exclusions for what counts as a
- * distinct pre-token protocol (bridges, liquid staking, CEX products,
- * versioned and wrapped names). The rule is applied exactly as written
- * here and nowhere else, so the coverage table can never disagree with
- * the board. */
+// House rule exclusions (applied identically for eligibility and coverage).
+const BARRED_CATEGORIES = new Set([
+  "Bridge",
+  "Canonical Bridge",
+  "Liquid Staking",
+  "Liquid Restaking",
+  "Restaked BTC",
+  "CEX",
+  "Centralized Exchange",
+]);
+const EXCHANGE_PREFIXES = [
+  "Binance",
+  "Coinbase",
+  "Bybit",
+  "Kraken",
+  "Bitget",
+  "OKX",
+  "Bitfinex",
+  "Gemini",
+];
+const VERSION_SUFFIX = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
+const WRAPPED_WORD = /\b(wrapped|staked|staking)\b/i;
 
-const HOUSE_RULE = {
-  barredCategories: new Set([
-    "Bridge",
-    "Canonical Bridge",
-    "Liquid Staking",
-    "Liquid Restaking",
-    "Restaked BTC",
-    "CEX",
-    "Centralized Exchange",
-  ]),
-  exchangePrefixes: [
-    "Binance",
-    "Coinbase",
-    "Bybit",
-    "Kraken",
-    "Bitget",
-    "OKX",
-    "Bitfinex",
-    "Gemini",
-  ],
-  // A trailing version marker: a space, then V3, v2, 2.0, and the like.
-  versionSuffix: /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/,
-  wrappedWord: /\b(wrapped|staked|staking)\b/i,
-};
-
-/**
- * Why a tokenless protocol is NOT board-eligible, or null when it is.
- * One function serves both the eligibility test and the coverage table,
- * so the two can never disagree.
- */
+/** Why a tokenless protocol is excluded, or null when board-eligible. */
 export function exclusionReason(p: Protocol): string | null {
-  if (hasTokenRecord(p)) return null; // traded protocols are not "set aside"
-  if (p.category !== null && HOUSE_RULE.barredCategories.has(p.category)) {
-    return "Excluded category: " + p.category;
+  if (hasToken(p)) return null;
+  if (p.category !== null && BARRED_CATEGORIES.has(p.category)) {
+    return `Excluded category: ${p.category}`;
   }
   const name = p.name || "";
-  if (HOUSE_RULE.versionSuffix.test(name)) {
-    return "Versioned name (a later version)";
-  }
-  if (HOUSE_RULE.wrappedWord.test(name)) {
-    return "Wrapped or staked product";
-  }
-  for (const ex of HOUSE_RULE.exchangePrefixes) {
+  if (VERSION_SUFFIX.test(name)) return "Versioned name (a later version)";
+  if (WRAPPED_WORD.test(name)) return "Wrapped or staked product";
+  for (const ex of EXCHANGE_PREFIXES) {
     if (name.startsWith(ex)) return `Exchange product (${ex})`;
   }
   return null;
 }
 
-/** Board-eligible: records no token and the house rule keeps it. */
 export function isBoardEligible(p: Protocol): boolean {
-  return !hasTokenRecord(p) && exclusionReason(p) === null;
+  return !hasToken(p) && exclusionReason(p) === null;
 }
 
-/** Cap-to-TVL ratios above this are winsorized (one comp on this snapshot). */
 export const RATIO_CAP = 100;
 
-/**
- * Comparables: traded protocols with a positive cap on a positive TVL.
- * Zero or negative caps are data errors — dropped and counted, never
- * silently kept. Ratios above RATIO_CAP are capped at it, and counted.
- */
 export function collectComparables(protocols: Protocol[]): {
   list: Comparable[];
   droppedZeroCap: number;
@@ -162,7 +127,7 @@ export function collectComparables(protocols: Protocol[]): {
     list.push({
       slug: p.slug,
       name: p.name,
-      category: categoryOf(p),
+      category: catOf(p),
       tvl: p.tvl_usd,
       mcap: cap,
       listedAt: p.listed_at,
